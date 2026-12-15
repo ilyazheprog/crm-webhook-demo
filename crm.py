@@ -89,7 +89,13 @@ def receive(path, event):
         }
 
 
+class CRMServer(HTTPServer):
+    database: Path
+
+
 class Handler(BaseHTTPRequestHandler):
+    server: CRMServer
+
     def reply(self, status, body):
         data = json.dumps(body).encode()
         self.send_response(status)
@@ -118,9 +124,9 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, result)
 
 
-def server(path, port=0):
+def server(path: Path, port: int = 0) -> CRMServer:
     initialise(path)
-    http = HTTPServer(("127.0.0.1", port), Handler)
+    http = CRMServer(("127.0.0.1", port), Handler)
     http.database = path
     return http
 

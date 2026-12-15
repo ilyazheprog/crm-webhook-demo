@@ -4,7 +4,6 @@
 
 [![CI](https://github.com/ilyazheprog/crm-webhook-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/ilyazheprog/crm-webhook-demo/actions/workflows/ci.yml)
 
-
 Как отправить форму с сайта в CRM, если запрос может прийти дважды или с опозданием? В примере есть отправитель, локальный HTTP-приёмник и две таблицы SQLite. [Интерактивная версия в браузере](https://ilyazheprog.com/api-integration#demo) позволяет попробовать повтор вручную.
 
 ## Запуск
