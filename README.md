@@ -1,14 +1,14 @@
-# Website → CRM · повторная доставка заявок
+**English** · [Русский](README.ru.md)
+
+# From a website form to a CRM deal
 
 [![CI](https://github.com/ilyazheprog/crm-webhook-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/ilyazheprog/crm-webhook-demo/actions/workflows/ci.yml)
 
-A local Python example of a website posting full lead snapshots to a small CRM over HTTP. SQLite keeps a single deal per lead. Duplicate deliveries and stale updates cannot roll back a newer snapshot.
+What happens when a webhook arrives twice, or yesterday’s update arrives after a sale has closed? This small CRM accepts full lead snapshots over HTTP and uses SQLite to keep one deal per lead. You can also [try the browser demo](https://ilyazheprog.com/en/api-integration#demo).
 
-Как отправить форму с сайта в CRM, если запрос может прийти дважды или с опозданием? В примере есть отправитель, локальный HTTP-приёмник и две таблицы SQLite. [Интерактивная версия в браузере](https://ilyazheprog.com/api-integration#demo) позволяет попробовать повтор вручную.
+## Run locally
 
-## Запуск
-
-Python 3.10+ со стандартной библиотекой и SQLite 3.24+. Все примеры используют вымышленные данные.
+Use Python 3.10+ with SQLite 3.24+ and the standard library. The sample data is synthetic. No API credentials, third-party packages or external servers are involved.
 
 ```sh
 git clone https://github.com/ilyazheprog/crm-webhook-demo.git
@@ -17,19 +17,19 @@ python3 demo.py
 python3 -m unittest -v
 ```
 
-Демо запускает HTTP-сервер на свободном порту 127.0.0.1, выполняет пять запросов, выводит JSON и закрывает временную базу. Доступ к внешним системам и токены не требуются.
+[demo.py](demo.py) starts an HTTP server on an available loopback port, sends five requests and prints their responses as JSON. It closes the server and removes the temporary database when finished.
 
-| Доставка | Версия | Результат | Статус сделки |
+| Delivery | Incoming version | Result | Stored status |
 | --- | ---: | --- | --- |
 | evt-1 | 1 | created | new |
-| evt-1 повторно | 1 | duplicate | new |
+| evt-1 again | 1 | duplicate | new |
 | evt-2 | 2 | updated | in_progress |
 | evt-3 | 3 | updated | won |
 | evt-4 | 2 | stale | won |
 
-## Проверить вручную
+## Send your own events
 
-Запустите `python3 crm.py`. Пока он работает, выполните в другом терминале следующую команду два раза.
+Run `python3 crm.py`. In another terminal, run this request twice.
 
 ```sh
 curl -i http://127.0.0.1:8765/webhooks/leads \
@@ -37,18 +37,20 @@ curl -i http://127.0.0.1:8765/webhooks/leads \
   -d '{"event_id":"evt-1","lead_id":"lead-101","version":1,"service":"bot","status":"new"}'
 ```
 
-Первый запрос создаст сделку в demo.sqlite, повтор вернёт duplicate. Затем поменяйте event_id на evt-2, version на 2 и status на in_progress. Повторите исходную команду и проверьте, что в ответе осталась версия 2. База сохраняется между перезапусками. Чтобы начать другую сделку, используйте новые lead_id и event_id.
+The first delivery creates a deal in demo.sqlite. The second returns duplicate. Now change event_id to evt-2, version to 2 and status to in_progress. After sending that update, retry the original request. The response still shows version 2. Manual runs share a persistent database. Use fresh event and lead IDs for a separate experiment.
 
-## Почему три идентификатора
+## Three different keys
 
-- **event_id** уникален для события. При повторной доставке отправитель сохраняет его. Попытка использовать тот же ключ с другими данными даёт HTTP 409.
-- **lead_id** связывает все обновления одной заявки. Две независимые заявки человека могут иметь разные номера.
-- **version** увеличивается у источника. Каждое сообщение описывает полное состояние. Старая версия игнорируется. Та же версия с новым ключом и прежними данными даёт unchanged, с изменёнными данными — HTTP 409.
+- **event_id** identifies a delivery and stays the same on retries. Reusing an event ID with a different payload yields HTTP 409.
+- **lead_id** links all snapshots of a single inquiry. A customer can submit two distinct inquiries with the same phone number.
+- **version** increases at the source. An older snapshot is ignored. A new event carrying the same version and content returns unchanged. A conflicting snapshot at the same version yields HTTP 409.
 
-Транзакция BEGIN IMMEDIATE объединяет проверку события с записью сделки. Если версии конфликтуют, новая запись события тоже откатывается. При обработке частичных изменений такой подход может потерять данные пропущенной версии. Для них требуется отдельный механизм восстановления порядка.
+In [crm.py](crm.py), BEGIN IMMEDIATE starts the transaction before checking the event ID. The event and the deal commit together. A version conflict also rolls back the new event record. [Tests](test_crm.py) cover concurrent deliveries, restarts, invalid inputs, stale updates and rollback.
 
-## Границы примера
+## Scope
 
-Это локальная модель CRM. В ней нет авторизации, подключения к коммерческой CRM и фоновых попыток доставки. Не выставляйте учебный сервер в интернет. В рабочей интеграции понадобятся проверка подлинности источника, права доступа, ограничение запросов, мониторинг ошибок и правила хранения событий. Отдельный [пример transactional outbox](https://github.com/ilyazheprog/telegram-outbox-demo) показывает, как пережить перезапуск отправителя.
+Each event contains the full state. Applying this strategy to partial updates could lose changes from a missing version. A partial update stream needs a way to recover gaps.
 
-MIT · Ilya Zhenetskij
+The server models a CRM on localhost. Keep it off the public internet. A production integration needs sender verification, access controls, request limits, monitoring and retention rules. The [transactional outbox demo](https://github.com/ilyazheprog/telegram-outbox-demo) explores delivery retries on the sender side.
+
+[MIT](LICENSE) · Ilya Zhenetskij
